@@ -1,3 +1,4 @@
+
 export default async (request) => {
   const headers = {
     "Access-Control-Allow-Origin": "*",
@@ -8,7 +9,10 @@ export default async (request) => {
   };
 
   if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers });
+    return new Response(null, {
+      status: 204,
+      headers
+    });
   }
 
   if (request.method !== "GET") {
@@ -26,114 +30,130 @@ export default async (request) => {
     const aspect = Number(u.searchParams.get("aspect") ?? 0);
 
     if (
-      !Number.isFinite(lat) || lat < -90 || lat > 90 ||
-      !Number.isFinite(lon) || lon < -180 || lon > 180
+      !Number.isFinite(lat) ||
+      lat < -90 || lat > 90 ||
+      !Number.isFinite(lon) ||
+      lon < -180 || lon > 180
     ) {
       return new Response(
-        JSON.stringify({ error: "Latitude/longitude tidak valid." }),
+        JSON.stringify({
+          error: "Latitude/longitude tidak valid."
+        }),
         { status: 400, headers }
       );
     }
 
     if (
-      !Number.isFinite(angle) || angle < 0 || angle > 90 ||
-      !Number.isFinite(aspect) || aspect < -180 || aspect > 180
+      !Number.isFinite(angle) ||
+      angle < 0 || angle > 90 ||
+      !Number.isFinite(aspect) ||
+      aspect < -180 || aspect > 180
     ) {
       return new Response(
-        JSON.stringify({ error: "Sudut modul atau azimuth tidak valid." }),
+        JSON.stringify({
+          error: "Sudut modul atau azimuth tidak valid."
+        }),
         { status: 400, headers }
       );
     }
 
-    const api = new URL(
-      "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc"
-    );
+    const base =
+      "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc";
 
-    const params = {
-      lat,
-      lon,
-      raddatabase: "PVGIS-ERA5",
-      outputformat: "json",
-      pvcalculation: 0,
-      components: 0,
-      usehorizon: 1,
-      angle,
-      aspect,
-      startyear: 2020,
-      endyear: 2020
-    };
+    async function getSeries(tilt, azimuth) {
+      const api = new URL(base);
 
-    for (const [key, value] of Object.entries(params)) {
-      api.searchParams.set(key, String(value));
-    }
+      const params = {
+        lat,
+        lon,
+        raddatabase: "PVGIS-ERA5",
+        outputformat: "json",
+        pvcalculation: 0,
+        components: 0,
+        usehorizon: 1,
+        angle: tilt,
+        aspect: azimuth,
+        startyear: 2020,
+        endyear: 2020
+      };
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 60000);
+      for (const [key, value] of Object.entries(params)) {
+        api.searchParams.set(key, String(value));
+      }
 
-    let response;
-
-    try {
-      response = await fetch(api, {
-        headers: { Accept: "application/json" },
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-
-    const body = await response.text();
-
-    if (!response.ok) {
-      return new Response(
-        JSON.stringify({
-          error: `PVGIS-ERA5 returned HTTP ${response.status}`,
-          detail: body.slice(0, 1800)
-        }),
-        { status: 502, headers }
+      const controller = new AbortController();
+      const timer = setTimeout(
+        () => controller.abort(),
+        60000
       );
+
+      let response;
+
+      try {
+        response = await fetch(api, {
+          headers: {
+            Accept: "application/json"
+          },
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      const body = await response.text();
+
+      if (!response.ok) {
+        throw new Error(
+          `PVGIS-ERA5 HTTP ${response.status}: ${body.slice(0, 1000)}`
+        );
+      }
+
+      let data;
+
+      try {
+        data = JSON.parse(body);
+      } catch {
+        throw new Error(
+          "Respons PVGIS bukan JSON valid."
+        );
+      }
+
+      const hourly = data?.outputs?.hourly;
+
+      if (!Array.isArray(hourly) || !hourly.length) {
+        throw new Error(
+          "PVGIS tidak mengembalikan outputs.hourly."
+        );
+      }
+
+      if (
+        !Object.prototype.hasOwnProperty.call(
+          hourly[0] || {},
+          "G(i)"
+        )
+      ) {
+        throw new Error(
+          "Kolom G(i) tidak ditemukan pada data hourly."
+        );
+      }
+
+      return data;
     }
 
-    let data;
+    // POA: mengikuti tilt dan azimuth modul.
+    const tilted = await getSeries(angle, aspect);
 
-    try {
-      data = JSON.parse(body);
-    } catch {
-      return new Response(
-        JSON.stringify({
-          error: "Respons PVGIS bukan JSON valid.",
-          detail: body.slice(0, 1000)
-        }),
-        { status: 502, headers }
-      );
-    }
+    // GHI: simulasi bidang horizontal dengan tilt 0°.
+    const horizontal = await getSeries(0, 0);
 
-    const hourly = data?.outputs?.hourly;
-
-    if (!Array.isArray(hourly) || !hourly.length) {
-      return new Response(
-        JSON.stringify({
-          error: "PVGIS-ERA5 tidak mengembalikan outputs.hourly.",
-          response_keys: Object.keys(data || {}).join(", "),
-          outputs_keys: Object.keys(data?.outputs || {}).join(", ")
-        }),
-        { status: 502, headers }
-      );
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(hourly[0] || {}, "G(i)")) {
-      return new Response(
-        JSON.stringify({
-          error: "Kolom G(i) tidak ditemukan dalam data hourly.",
-          detail: "Kolom tersedia: " +
-            Object.keys(hourly[0] || {}).join(", ")
-        }),
-        { status: 502, headers }
-      );
-    }
+    tilted.ghi_outputs = horizontal.outputs;
 
     return new Response(
-      JSON.stringify(data),
-      { status: 200, headers }
+      JSON.stringify(tilted),
+      {
+        status: 200,
+        headers
+      }
     );
 
   } catch (e) {
@@ -141,9 +161,15 @@ export default async (request) => {
       JSON.stringify({
         error: e?.name === "AbortError"
           ? "PVGIS timeout setelah 60 detik."
-          : (e?.message || "Kesalahan proxy PVGIS.")
+          : (
+              e?.message ||
+              "Kesalahan proxy PVGIS."
+            )
       }),
-      { status: 502, headers }
+      {
+        status: 502,
+        headers
+      }
     );
   }
 };
