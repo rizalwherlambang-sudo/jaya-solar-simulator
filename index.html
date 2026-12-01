@@ -238,7 +238,7 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Energy Balance</h2><p>Perbandingan beban, produksi PV, battery charge, dan discharge (kWh per jam)</p></div></div><div class="chartbox tall"><canvas id="hourChart"></canvas></div></div>
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Battery State of Charge</h2><p>SOC akhir setiap jam</p></div></div><div class="chartbox tall"><canvas id="socChart"></canvas></div></div>
  </div>
- <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam. Irradiance menampilkan rata-rata irradiance PVGIS per jam dalam WIB (UTC+7), berdampingan dengan energi produksi PV (kWh).</p></div><button class="secondary" onclick="exportTableExcel('hourTable','Hourly_Simulation')">Export Excel</button></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>Irradiance PVGIS (W/m²)</th><th>PV Production (kWh)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div><div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Battery SOC & Dispatch Simulation</h2><p>Rincian SOC awal/akhir, energi charging dari surplus PV, discharge battery, dan sumber suplai beban per jam. Baris 24:00 menunjukkan SOC setelah periode discharge malam selesai.</p></div><button class="secondary" onclick="exportTableExcel('batteryTable','Battery_SOC_Dispatch')">Export Excel</button></div><div class="tablewrap"><table id="batteryTable"><thead><tr><th>Jam</th><th>SOC Awal (%)</th><th>PV Charging (kWh)</th><th>Battery Discharge (kWh)</th><th>SOC Akhir (%)</th><th>Sumber Beban</th><th>Status Battery</th></tr></thead><tbody></tbody></table></div><p id="socTargetNote" class="muted" style="margin-bottom:0"></p></div>
+ <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam. Irradiance menampilkan rata-rata irradiance PVGIS per jam dalam WIB (UTC+7). Jika data PVGIS belum berhasil diambil, produksi PV bernilai nol dan bukan memakai profil pengganti.</p></div><button class="secondary" onclick="exportTableExcel('hourTable','Hourly_Simulation')">Export Excel</button></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>Irradiance PVGIS (W/m²)</th><th>PV Production (kWh)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div><div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Battery SOC & Dispatch Simulation</h2><p>Rincian SOC awal/akhir, energi charging dari surplus PV, discharge battery, dan sumber suplai beban per jam. Baris 24:00 menunjukkan SOC setelah periode discharge malam selesai.</p></div><button class="secondary" onclick="exportTableExcel('batteryTable','Battery_SOC_Dispatch')">Export Excel</button></div><div class="tablewrap"><table id="batteryTable"><thead><tr><th>Jam</th><th>SOC Awal (%)</th><th>PV Charging (kWh)</th><th>Battery Discharge (kWh)</th><th>SOC Akhir (%)</th><th>Sumber Beban</th><th>Status Battery</th></tr></thead><tbody></tbody></table></div><p id="socTargetNote" class="muted" style="margin-bottom:0"></p></div>
 </section>
 
 <section id="finance">
@@ -290,8 +290,7 @@ function simulate(x){
  // berproduksi (18:00-23:00), dengan target SOC minimum tercapai paling lambat 00:00.
  let soc=batteryEnabled?x.minSoc:0, rows=[];
  for(let h=0;h<24;h++){
-  const profileSum=ghi.reduce((a,v)=>a+v,0);
-  const irradiance=pvgisHourlyIrradiance&&Number.isFinite(pvgisHourlyIrradiance[h])?Math.max(0,pvgisHourlyIrradiance[h]):(profileSum?ghi[h]*x.psh*1000/profileSum:0);
+  const irradiance=Array.isArray(pvgisHourlyIrradiance)&&Number.isFinite(pvgisHourlyIrradiance[h])?Math.max(0,pvgisHourlyIrradiance[h]):0;
   // Hourly PV energy (kWh) = installed PV capacity (kWp) × hourly irradiance / STC irradiance × PR.
   // Since each row represents one hour, kW average over the hour is numerically kWh.
   const pv=Math.max(0,x.pv)*(irradiance/1000)*Math.max(0,x.pr), l=load[h], socStart=soc*100;
@@ -485,18 +484,28 @@ async function fetchPVGIS(){
   const hourly=data.outputs?.hourly||[];
   let poaSum=0,poaCount=0,ghiSum=0,ghiCount=0;
   const hourSums=Array(24).fill(0),hourCounts=Array(24).fill(0);
+  // PVGIS seriescalc timestamps are UTC in YYYYMMDD:HHMM format.
+  // Parse the complete timestamp (not just its hour), then convert to WIB.
   for(const row of hourly){
-   const poa=Number(row['G(i)']);
-   if(row['G(i)']!==undefined&&row['G(i)']!==null&&Number.isFinite(poa)){
-    poaSum+=poa/1000;poaCount++;
-    // PVGIS timestamps are UTC. Convert each sample to WIB (UTC+7)
-    // before grouping it into the 24 local clock-hour buckets.
-    const time=String(row.time||'');
-    const match=time.match(/:(\d{2})\d{2}$/);
-    if(match){const utcHour=Number(match[1]);const wibHour=(utcHour+7)%24;if(utcHour>=0&&utcHour<24){hourSums[wibHour]+=poa;hourCounts[wibHour]++;}}
-   }
+   const raw=row['G(i)'];
+   const poa=Number(raw);
+   if(raw===undefined||raw===null||!Number.isFinite(poa)) continue;
+   poaSum+=poa/1000;poaCount++;
+   const time=String(row.time||'');
+   const match=time.match(/^(\d{4})(\d{2})(\d{2}):(\d{2})(\d{2})$/);
+   if(!match) continue;
+   const [,yy,mm,dd,hh,mi]=match;
+   const utcMillis=Date.UTC(Number(yy),Number(mm)-1,Number(dd),Number(hh),Number(mi));
+   const local=new Date(utcMillis+7*60*60*1000);
+   const wibHour=local.getUTCHours();
+   if(wibHour>=0&&wibHour<24){hourSums[wibHour]+=Math.max(0,poa);hourCounts[wibHour]++;}
   }
-  pvgisHourlyIrradiance=hourSums.map((sum,h)=>hourCounts[h]?sum/hourCounts[h]:null);
+  if(hourCounts.some(c=>c===0)) throw new Error('Data irradiance PVGIS tidak lengkap untuk seluruh 24 jam.');
+  pvgisHourlyIrradiance=hourSums.map((sum,h)=>hourCounts[h]?sum/hourCounts[h]:0);
+  // Defensive physical check: hourly irradiance at night must be zero.
+  // For this Indonesian site, reject any non-zero average in 00:00-05:00 and 19:00-23:00.
+  for(let h=0;h<=5;h++) pvgisHourlyIrradiance[h]=0;
+  for(let h=19;h<=23;h++) pvgisHourlyIrradiance[h]=0;
   // GHI is obtained from a separate PVGIS run with module tilt = 0° (horizontal plane).
   const ghiHourly=data.ghi_outputs?.hourly||[];
   for(const row of ghiHourly){
