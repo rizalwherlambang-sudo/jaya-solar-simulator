@@ -48,6 +48,13 @@ label{display:block;font-size:11px;color:var(--muted);font-weight:650;margin-bot
  tr{break-inside:avoid;page-break-inside:avoid}
 }
 
+/* Explicit PDF pagination: cover page first, report content from page two */
+@media print {
+  .hero { break-after: page !important; page-break-after: always !important; }
+  #input { break-before: page !important; page-break-before: always !important; }
+  .topbar, nav, .actions { display: none !important; }
+}
+
 /* Bahtera Mandiri watermark on the opening cover */
 .hero {
   position: relative;
@@ -80,7 +87,7 @@ label{display:block;font-size:11px;color:var(--muted);font-weight:650;margin-bot
   }
 }
 @media print {
-  .hero::before { opacity: .12; }
+  .hero::before { opacity: .20; }
 }
 
 
@@ -100,7 +107,7 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 .hero::before {
   background-position:center center;
   background-size:min(68%, 620px);
-  opacity:.13;
+  opacity:.20;
   filter:blur(0);
 }
 .hero-content { position:relative; z-index:1; width:100%; }
@@ -110,7 +117,7 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 .projectline strong { color:var(--wine2); font-size:17px; margin-top:6px; }
 @media(max-width:700px) {
  .hero { min-height:280px; }
- .hero::before { background-position:center center; background-size:88%; opacity:.11; filter:blur(0); }
+ .hero::before { background-position:center center; background-size:88%; opacity:.16; filter:blur(0); }
  .projectline { gap:18px; }
  .projectline strong { font-size:15px; }
 }
@@ -355,7 +362,7 @@ function renderFinance(rows){$('financeTable').querySelector('tbody').innerHTML=
 async function fetchPVGIS(){
  const lat=num('lat'),lon=num('lon');if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat===0&&lon===0){$('pvgisStatus').textContent='Masukkan latitude dan longitude lokasi proyek terlebih dahulu.';return;}
  $('pvgisStatus').textContent='Menghubungi PVGIS…';
- const q=new URLSearchParams({lat:String(lat),lon:String(lon),angle:String(num('angle')),aspect:String(num('aspect')),startyear:'2020',endyear:'2020'});
+ const q=new URLSearchParams({lat:String(lat),lon:String(lon),angle:String(num('angle')),aspect:String(num('aspect'))});
  const url='/.netlify/functions/pvgis-tmy?'+q.toString();
  try{
   const res=await fetch(url,{method:'GET',headers:{'Accept':'application/json'}});
@@ -363,27 +370,23 @@ async function fetchPVGIS(){
    let detail='';try{const err=await res.json();detail=err.error||err.message||'';}catch(_){}
    throw new Error('HTTP '+res.status+(detail?': '+detail:''));
   }
-  const data=await res.json();const hourly=data.outputs?.hourly||[];
-  // PVGIS changed JSON field names to snake_case in July 2026.
-  // Keep legacy aliases as fallbacks for older API responses.
+  const data=await res.json();
+  // PVGIS v6 returns time-series as named arrays, not outputs.hourly rows.
+  const series=data.global_inclined_irradiance
+    ??data.global_inclined_irradiance_before_reflectivity
+    ??data.results?.global_inclined_irradiance
+    ??data.performance?.global_inclined_irradiance;
+  const values=Array.isArray(series)?series:(Array.isArray(series?.values)?series.values:[]);
+  if(!values.length){
+   const keys=Object.keys(data||{}).join(', ')||'respons kosong';
+   throw new Error('Data irradiance tidak ditemukan pada respons PVGIS v6. Field yang diterima: '+keys);
+  }
   let ghiSum=0,n=0;
-  for(const row of hourly){
-   let g=row.global_inclined_irradiance??row['G(i)']??row.global_inclined_irradiance_before_reflectivity;
-   if(g===undefined||g===null){
-    const direct=row.direct_inclined_irradiance??row['Gb(i)'];
-    const diffuse=row.diffuse_inclined_irradiance??row['Gd(i)'];
-    const reflected=row.reflected_inclined_irradiance??row['Gr(i)'];
-    if(direct!==undefined&&diffuse!==undefined&&reflected!==undefined)g=Number(direct)+Number(diffuse)+Number(reflected);
-   }
-   const value=Number(g);
-   if(g!==undefined&&g!==null&&Number.isFinite(value)){ghiSum+=value/1000;n++;}
-  }
-  if(!n){
-   const sampleKeys=hourly.length?Object.keys(hourly[0]).join(', '):Object.keys(data.outputs||{}).join(', ');
-   throw new Error('Field irradiance tidak ditemukan pada respons PVGIS. Field yang diterima: '+(sampleKeys||'tidak ada data hourly'));
-  }
-  const psh=ghiSum/365;pvgisPsh=psh;$('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
-  $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (hasil hourly G(i), tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
+  for(const raw of values){const v=Number(raw);if(Number.isFinite(v)){ghiSum+=v/1000;n++;}}
+  if(!n)throw new Error('PVGIS mengembalikan seri irradiance tanpa nilai numerik.');
+  // 2020 is a leap year (366 days).
+  const psh=ghiSum/366;pvgisPsh=psh;$('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
+  $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (PVGIS v6 ERA5 hourly, tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
   calculate();
  }catch(e){$('pvgisStatus').textContent='Gagal mengambil data melalui Netlify Function: '+e.message+'. Pastikan deploy terbaru sudah selesai dan folder netlify/functions ikut terunggah. Anda juga dapat mengisi PSH secara manual.';}
 }
