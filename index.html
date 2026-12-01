@@ -186,6 +186,16 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
    <button onclick="fetchPVGIS()">Fetch PVGIS</button>
   </div>
   <p id="pvgisStatus" class="muted" style="margin-bottom:0">Workbook sumber menggunakan PSH manual dan tidak memiliki koneksi PVGIS. Tombol ini menambahkan opsi pengambilan data PVGIS langsung dari browser.</p>
+  <div class="tablewrap" id="pvgisResultsWrap" style="margin-top:14px">
+   <table id="pvgisResultsTable">
+    <thead><tr><th>Parameter PVGIS</th><th>Hasil</th><th>Satuan</th><th>Keterangan</th></tr></thead>
+    <tbody>
+     <tr><td>GHI – Global Horizontal Irradiation</td><td id="pvgisGhiValue">Belum diambil</td><td>kWh/m²/tahun</td><td>Hasil seri PVGIS terpisah dengan tilt 0° (bidang horizontal)</td></tr>
+     <tr><td>POA – Global Tilted Irradiation</td><td id="pvgisPoAValue">Belum diambil</td><td>kWh/m²/tahun</td><td>Hasil seri PVGIS sesuai tilt dan azimuth modul yang dimasukkan</td></tr>
+     <tr><td>PSH ekuivalen bidang modul</td><td id="pvgisPshValue">Belum diambil</td><td>jam/hari</td><td>POA tahunan dibagi jumlah hari dalam tahun data</td></tr>
+    </tbody>
+   </table>
+  </div>
  </div>
 </section>
 
@@ -224,7 +234,7 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Energy Balance</h2><p>Perbandingan beban, produksi PV, battery charge, dan discharge (kWh per jam)</p></div></div><div class="chartbox tall"><canvas id="hourChart"></canvas></div></div>
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Battery State of Charge</h2><p>SOC akhir setiap jam</p></div></div><div class="chartbox tall"><canvas id="socChart"></canvas></div></div>
  </div>
- <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam. Beban diturunkan dari tagihan bulanan ÷ tarif PLN, lalu dibagi ke profil siang/malam.</p></div><button class="secondary" onclick="exportTableExcel('hourTable','Hourly_Simulation')">Export Excel</button></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>PV (kWh)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div><div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Battery SOC & Dispatch Simulation</h2><p>Rincian SOC awal/akhir, energi charging dari surplus PV, discharge battery, dan sumber suplai beban per jam. Baris 24:00 menunjukkan SOC setelah periode discharge malam selesai.</p></div><button class="secondary" onclick="exportTableExcel('batteryTable','Battery_SOC_Dispatch')">Export Excel</button></div><div class="tablewrap"><table id="batteryTable"><thead><tr><th>Jam</th><th>SOC Awal (%)</th><th>PV Charging (kWh)</th><th>Battery Discharge (kWh)</th><th>SOC Akhir (%)</th><th>Sumber Beban</th><th>Status Battery</th></tr></thead><tbody></tbody></table></div><p id="socTargetNote" class="muted" style="margin-bottom:0"></p></div>
+ <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam. Irradiance menampilkan rata-rata irradiance PVGIS untuk setiap jam (W/m²); data tersedia setelah Fetch PVGIS berhasil. Kolom PV (kWh) diganti dengan irradiance.</p></div><button class="secondary" onclick="exportTableExcel('hourTable','Hourly_Simulation')">Export Excel</button></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>Irradiance (W/m²)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div><div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Battery SOC & Dispatch Simulation</h2><p>Rincian SOC awal/akhir, energi charging dari surplus PV, discharge battery, dan sumber suplai beban per jam. Baris 24:00 menunjukkan SOC setelah periode discharge malam selesai.</p></div><button class="secondary" onclick="exportTableExcel('batteryTable','Battery_SOC_Dispatch')">Export Excel</button></div><div class="tablewrap"><table id="batteryTable"><thead><tr><th>Jam</th><th>SOC Awal (%)</th><th>PV Charging (kWh)</th><th>Battery Discharge (kWh)</th><th>SOC Akhir (%)</th><th>Sumber Beban</th><th>Status Battery</th></tr></thead><tbody></tbody></table></div><p id="socTargetNote" class="muted" style="margin-bottom:0"></p></div>
 </section>
 
 <section id="finance">
@@ -258,6 +268,9 @@ const parseNumeric=value=>{
 const num=x=>parseNumeric($(x).value);
 let charts={};
 let pvgisPsh=null;
+let pvgisGhiAnnual=null;
+let pvgisPoAAnnual=null;
+let pvgisHourlyIrradiance=null;
 const ghi=[0,0,0,0,0,0,0,0.030120481928,0.090361445784,0.210843373492,0.361445783132,0.493975903616,0.572289156628,0.602409638556,0.572289156628,0.493975903616,0.361445783132,0.210843373492,0,0,0,0,0,0];
 function inputs(){const pshMode=$('pshMode').value;const effectivePsh=pshMode==='pvgis'?(pvgisPsh??num('psh')):num('psh');return {project:$('project').value||'Solar Investment Project',client:$('client').value||'Client Name',pv:num('pv'),psh:effectivePsh,pshMode,loadProfile:$('loadProfile').value,useBatt:$('useBatt').value==='Ya',batt:num('batt'),costNoBatt:num('costNoBatt'),costBatt:num('costBatt'),fx:num('fx'),deg:num('degradation')/100,tariff:num('tariff'),tariffEsc:num('tariffEsc')/100,bill:num('bill'),dayShare:num('dayShare')/100,pr:num('pr')/100,minSoc:num('minSoc')/100,chEff:num('chargeEff')/100,disEff:num('dischargeEff')/100,om:num('om'),opex:num('opex'),inflation:num('inflation')/100,discount:num('discount')/100,life:Math.max(1,Math.min(30,Math.round(num('life')))),replaceYear:Math.round(num('replaceYear')),replaceCost:num('replaceCost')};}
 function simulate(x){
@@ -293,7 +306,7 @@ function simulate(x){
     // PLN mengambil alih 100% beban; tidak ada suplai parsial / paralel.
     curtail=pv;
   }
-  rows.push({hour:String(h).padStart(2,'0')+':00',pv,load:l,pvLoad,charge,discharge,grid,socStart,soc:soc*100,source,curtail});
+  rows.push({hour:String(h).padStart(2,'0')+':00',irradiance:pvgisHourlyIrradiance? pvgisHourlyIrradiance[h]:null,pv,load:l,pvLoad,charge,discharge,grid,socStart,soc:soc*100,source,curtail});
  }
  const pvTotal=rows.reduce((a,r)=>a+r.pv,0);
  const served=rows.reduce((a,r)=>a+(r.source==='PLN'?0:r.load),0);
@@ -448,7 +461,7 @@ function renderBattery(rows,sim){
  const endRow=`<tr><td><b>24:00</b></td><td class="num">${fmt(sim.socAtMidnight,1)}%</td><td class="num">0,00</td><td class="num">0,00</td><td class="num">${fmt(sim.socAtMidnight,1)}%</td><td><span class="pill">PLN / awal siklus</span></td><td>${sim.reachedMin?'Minimum SOC tercapai':'SOC tersisa di atas minimum'}</td></tr>`;
  body.innerHTML=batteryRows+endRow;
 }
-function renderHour(rows){$('hourTable').querySelector('tbody').innerHTML=rows.map(r=>`<tr><td>${r.hour}</td><td class="num">${fmt(r.pv,2)}</td><td class="num">${fmt(r.load,2)}</td><td class="num">${fmt(r.pvLoad,2)}</td><td class="num">${fmt(r.charge,2)}</td><td class="num">${fmt(r.discharge,2)}</td><td class="num">${fmt(r.grid,2)}</td><td class="num">${fmt(r.soc,1)}%</td><td><span class="pill">${r.source}</span></td><td class="num">${fmt(r.curtail,2)}</td></tr>`).join('');}
+function renderHour(rows){$('hourTable').querySelector('tbody').innerHTML=rows.map(r=>`<tr><td>${r.hour}</td><td class="num">${r.irradiance===null||r.irradiance===undefined?'—':fmt(r.irradiance,1)}</td><td class="num">${fmt(r.load,2)}</td><td class="num">${fmt(r.pvLoad,2)}</td><td class="num">${fmt(r.charge,2)}</td><td class="num">${fmt(r.discharge,2)}</td><td class="num">${fmt(r.grid,2)}</td><td class="num">${fmt(r.soc,1)}%</td><td><span class="pill">${r.source}</span></td><td class="num">${fmt(r.curtail,2)}</td></tr>`).join('');}
 function renderFinance(rows){$('financeTable').querySelector('tbody').innerHTML=`<tr><td>0</td><td colspan="7">Initial investment / CAPEX</td><td class="num">${rup(-window.currentFlows[0]*-1)}</td><td class="num">${rup(window.currentFlows[0])}</td></tr>`+rows.map(r=>`<tr><td>${r.year}</td><td class="num">${fmt(r.gen,0)}</td><td class="num">${fmt(r.utilized,0)}</td><td class="num">${rup(r.tariff)}</td><td class="num">${rup(r.saving)}</td><td class="num">${rup(r.om)}</td><td class="num">${rup(r.op)}</td><td class="num">${rup(r.replacement)}</td><td class="num">${rup(r.net)}</td><td class="num">${rup(r.cumulative)}</td></tr>`).join('');}
 async function fetchPVGIS(){
  const lat=num('lat'),lon=num('lon');if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat===0&&lon===0){$('pvgisStatus').textContent='Masukkan latitude dan longitude lokasi proyek terlebih dahulu.';return;}
@@ -463,18 +476,40 @@ async function fetchPVGIS(){
   }
   const data=await res.json();
   const hourly=data.outputs?.hourly||[];
-  let ghiSum=0,n=0;
+  let poaSum=0,poaCount=0,ghiSum=0,ghiCount=0;
+  const hourSums=Array(24).fill(0),hourCounts=Array(24).fill(0);
   for(const row of hourly){
-   const value=Number(row['G(i)']);
-   if(Number.isFinite(value)){ghiSum+=value/1000;n++;}
+   const poa=Number(row['G(i)']);
+   if(row['G(i)']!==undefined&&row['G(i)']!==null&&Number.isFinite(poa)){
+    poaSum+=poa/1000;poaCount++;
+    const time=String(row.time||row.time||'');
+    const match=time.match(/:(\d{2})\d{2}$/);
+    if(match){const hour=Number(match[1]);if(hour>=0&&hour<24){hourSums[hour]+=poa;hourCounts[hour]++;}}
+   }
   }
-  if(!n){
+  pvgisHourlyIrradiance=hourSums.map((sum,h)=>hourCounts[h]?sum/hourCounts[h]:null);
+  // GHI is obtained from a separate PVGIS run with module tilt = 0° (horizontal plane).
+  const ghiHourly=data.ghi_outputs?.hourly||[];
+  for(const row of ghiHourly){
+   const raw=row['G(i)'];
+   const value=Number(raw);
+   if(raw!==undefined&&raw!==null&&Number.isFinite(value)){ghiSum+=value/1000;ghiCount++;}
+  }
+  if(!poaCount){
    const keys=hourly.length?Object.keys(hourly[0]).join(', '):Object.keys(data.outputs||{}).join(', ');
    throw new Error('PVGIS tidak mengembalikan hourly G(i). Field yang diterima: '+(keys||'tidak ada'));
   }
   // Requested year 2020 is a leap year (366 days).
-  const psh=ghiSum/366;pvgisPsh=psh;$('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
-  $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (PVGIS 5.3 hourly, tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
+  const days=366;
+  const psh=poaSum/days;
+  pvgisPoAAnnual=poaSum;
+  pvgisGhiAnnual=ghiCount?ghiSum:null;
+  pvgisPsh=psh;
+  $('pvgisPoAValue').textContent=fmt(poaSum,2);
+  $('pvgisGhiValue').textContent=ghiCount?fmt(ghiSum,2):'Tidak tersedia pada respons PVGIS';
+  $('pvgisPshValue').textContent=fmt(psh,2);
+  $('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
+  $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi bidang modul (G(i)) ${fmt(poaSum,2)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari. ${ghiCount?'GHI horizontal (G(h)) juga tersedia.':'PVGIS tidak mengembalikan seri horizontal untuk GHI.'} PSH diperbarui dan seluruh simulasi dihitung ulang.`;
   calculate();
  }catch(e){$('pvgisStatus').textContent='Gagal mengambil data melalui Netlify Function: '+e.message+'. Pastikan deploy terbaru sudah selesai dan folder netlify/functions ikut terunggah. Anda juga dapat mengisi PSH secara manual.';}
 }
