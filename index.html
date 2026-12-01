@@ -99,9 +99,9 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 }
 .hero::before {
   background-position:center center;
-  background-size:min(58%, 520px);
-  opacity:.095;
-  filter:blur(3px);
+  background-size:min(68%, 620px);
+  opacity:.13;
+  filter:blur(0);
 }
 .hero-content { position:relative; z-index:1; width:100%; }
 .hero h1 { color:var(--wine2); margin:12px 0 22px; }
@@ -110,7 +110,7 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 .projectline strong { color:var(--wine2); font-size:17px; margin-top:6px; }
 @media(max-width:700px) {
  .hero { min-height:280px; }
- .hero::before { background-position:center center; background-size:88%; opacity:.075; }
+ .hero::before { background-position:center center; background-size:88%; opacity:.11; filter:blur(0); }
  .projectline { gap:18px; }
  .projectline strong { font-size:15px; }
 }
@@ -364,8 +364,24 @@ async function fetchPVGIS(){
    throw new Error('HTTP '+res.status+(detail?': '+detail:''));
   }
   const data=await res.json();const hourly=data.outputs?.hourly||[];
-  let ghiSum=0,n=0;for(const h of hourly){const g=Number(h['G(i)']);if(Number.isFinite(g)){ghiSum+=g/1000;n++;}}
-  if(!n)throw new Error('PVGIS tidak mengembalikan data irradiance G(i).');
+  // PVGIS changed JSON field names to snake_case in July 2026.
+  // Keep legacy aliases as fallbacks for older API responses.
+  let ghiSum=0,n=0;
+  for(const row of hourly){
+   let g=row.global_inclined_irradiance??row['G(i)']??row.global_inclined_irradiance_before_reflectivity;
+   if(g===undefined||g===null){
+    const direct=row.direct_inclined_irradiance??row['Gb(i)'];
+    const diffuse=row.diffuse_inclined_irradiance??row['Gd(i)'];
+    const reflected=row.reflected_inclined_irradiance??row['Gr(i)'];
+    if(direct!==undefined&&diffuse!==undefined&&reflected!==undefined)g=Number(direct)+Number(diffuse)+Number(reflected);
+   }
+   const value=Number(g);
+   if(g!==undefined&&g!==null&&Number.isFinite(value)){ghiSum+=value/1000;n++;}
+  }
+  if(!n){
+   const sampleKeys=hourly.length?Object.keys(hourly[0]).join(', '):Object.keys(data.outputs||{}).join(', ');
+   throw new Error('Field irradiance tidak ditemukan pada respons PVGIS. Field yang diterima: '+(sampleKeys||'tidak ada data hourly'));
+  }
   const psh=ghiSum/365;pvgisPsh=psh;$('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
   $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (hasil hourly G(i), tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
   calculate();
