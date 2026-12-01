@@ -221,7 +221,7 @@ input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
   <div class="kpi"><div class="name">SOC AT 00:00 (AKHIR SIKLUS)</div><div class="value" id="socMidnight">—</div><div class="sub">target minimum SOC pada pukul 00:00</div></div>
  </div>
  <div class="grid2" style="margin-top:13px">
-  <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Energy Balance</h2><p>PV production, load, grid import, battery discharge</p></div></div><div class="chartbox tall"><canvas id="hourChart"></canvas></div></div>
+  <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Energy Balance</h2><p>Perbandingan beban, produksi PV, battery charge, dan discharge (kWh per jam)</p></div></div><div class="chartbox tall"><canvas id="hourChart"></canvas></div></div>
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Battery State of Charge</h2><p>SOC akhir setiap jam</p></div></div><div class="chartbox tall"><canvas id="socChart"></canvas></div></div>
  </div>
  <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam. Beban diturunkan dari tagihan bulanan ÷ tarif PLN, lalu dibagi ke profil siang/malam.</p></div><button class="secondary" onclick="exportTableExcel('hourTable','Hourly_Simulation')">Export Excel</button></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>PV (kWh)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div><div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Battery SOC & Dispatch Simulation</h2><p>Rincian SOC awal/akhir, energi charging dari surplus PV, discharge battery, dan sumber suplai beban per jam. Baris 24:00 menunjukkan SOC setelah periode discharge malam selesai.</p></div><button class="secondary" onclick="exportTableExcel('batteryTable','Battery_SOC_Dispatch')">Export Excel</button></div><div class="tablewrap"><table id="batteryTable"><thead><tr><th>Jam</th><th>SOC Awal (%)</th><th>PV Charging (kWh)</th><th>Battery Discharge (kWh)</th><th>SOC Akhir (%)</th><th>Sumber Beban</th><th>Status Battery</th></tr></thead><tbody></tbody></table></div><p id="socTargetNote" class="muted" style="margin-bottom:0"></p></div>
@@ -342,19 +342,34 @@ function calculate(){
  // Publish current calculation state before rendering tables that read it.
  window.currentFinance=annual;window.currentSim=sim;window.currentFlows=flows;window.currentInputs=x;
  renderHour(sim.rows);renderBattery(sim.rows,sim);renderFinance(annual);
- drawChart('energyChart','bar',annual.map(a=>a.year),null,[{label:'Generated',data:annual.map(a=>a.gen)},{label:'Utilized',data:annual.map(a=>a.utilized)}]);
- drawChart('cashChart','line',[0,...annual.map(a=>a.year)],null,[{label:'Net Cash Flow',data:flows},{label:'Cumulative Cash Flow',data:[-capex,...annual.map(a=>a.cumulative)]}]);
- drawChart('hourChart','bar',sim.rows.map(r=>r.hour),null,[
- {label:'PV Production',data:sim.rows.map(r=>r.pv)},{label:'Load',data:sim.rows.map(r=>r.load)},{label:'Grid Import',data:sim.rows.map(r=>r.grid)},{label:'Battery Discharge',data:sim.rows.map(r=>r.discharge)}]);
- drawChart('socChart','line',sim.rows.map(r=>r.hour),null,[{label:'SOC',data:sim.rows.map(r=>r.soc)}]);
+ const chartPayload={
+  energy:{type:'bar',labels:annual.map(a=>a.year),datasets:[{label:'Generated',data:annual.map(a=>a.gen)},{label:'Utilized',data:annual.map(a=>a.utilized)}]},
+  cash:{type:'line',labels:[0,...annual.map(a=>a.year)],datasets:[{label:'Net Cash Flow',data:flows},{label:'Cumulative Cash Flow',data:[-capex,...annual.map(a=>a.cumulative)]}]},
+  hourly:{type:'line',labels:sim.rows.map(r=>r.hour),datasets:[
+   {label:'PV Production',data:sim.rows.map(r=>r.pv)},
+   {label:'Load',data:sim.rows.map(r=>r.load)},
+   {label:'Battery Charge',data:sim.rows.map(r=>r.charge)},
+   {label:'Battery Discharge',data:sim.rows.map(r=>r.discharge)}
+  ]},
+  soc:{type:'line',labels:sim.rows.map(r=>r.hour),datasets:[{label:'SOC',data:sim.rows.map(r=>r.soc)}]}
+ };
+ window.bahteraChartPayload=chartPayload;
+ const paintCharts=()=> {
+  drawChart('energyChart',chartPayload.energy.type,chartPayload.energy.labels,null,chartPayload.energy.datasets);
+  drawChart('cashChart',chartPayload.cash.type,chartPayload.cash.labels,null,chartPayload.cash.datasets);
+  drawChart('hourChart',chartPayload.hourly.type,chartPayload.hourly.labels,null,chartPayload.hourly.datasets);
+  drawChart('socChart',chartPayload.soc.type,chartPayload.soc.labels,null,chartPayload.soc.datasets);
+ };
+ if(window.requestAnimationFrame) requestAnimationFrame(()=>requestAnimationFrame(paintCharts));
+ else setTimeout(paintCharts,80);
 }
 function drawChart(id,type,labels,unused,datasets){
  const canvas=$(id);
  if(!canvas)return;
  const rect=canvas.getBoundingClientRect();
  const parentRect=canvas.parentElement?.getBoundingClientRect();
- const width=Math.max(320,Math.round(rect.width||parentRect?.width||600));
- const height=Math.max(220,Math.round(parentRect?.height||rect.height||310));
+ const width=Math.max(320,Math.round(parentRect?.width||rect.width||600));
+ const height=Math.max(240,Math.round(parentRect?.height||rect.height||310));
  const dpr=Math.max(1,window.devicePixelRatio||1);
  canvas.width=width*dpr;canvas.height=height*dpr;
  canvas.style.width='100%';canvas.style.height='100%';
@@ -490,6 +505,16 @@ function syncAssumptionControls(){
    :'Digunakan sebagai input PSH manual.';
  $('dayShareField').style.display=$('loadProfile').value==='24h'?'none':'';
 }
+window.addEventListener('resize',()=>{
+ if(!window.bahteraChartPayload)return;
+ const p=window.bahteraChartPayload;
+ requestAnimationFrame(()=>{
+  drawChart('energyChart',p.energy.type,p.energy.labels,null,p.energy.datasets);
+  drawChart('cashChart',p.cash.type,p.cash.labels,null,p.cash.datasets);
+  drawChart('hourChart',p.hourly.type,p.hourly.labels,null,p.hourly.datasets);
+  drawChart('socChart',p.soc.type,p.soc.labels,null,p.soc.datasets);
+ });
+});
 document.querySelectorAll('input,select').forEach(el=>{
  el.addEventListener('input',()=>{if(el.id==='pshMode'||el.id==='loadProfile')syncAssumptionControls();calculate();});
  el.addEventListener('change',()=>{if(el.id==='pshMode'||el.id==='loadProfile')syncAssumptionControls();calculate();});
