@@ -4,6 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bahtera Mandiri | Solar Investment</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--wine:#7e2f43;--wine2:#5f2032;--rose:#f4e9ec;--paper:#faf7f8;--ink:#26232a;--muted:#756d73;--line:#e8dce0;--gold:#c6a15b;--green:#26745a;--red:#b44747}
 *{box-sizing:border-box}body{margin:0;background:#f2eef0;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -24,7 +25,43 @@ label{display:block;font-size:11px;color:var(--muted);font-weight:650;margin-bot
 .pvgis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.pvgis .field{flex:1;min-width:140px}.footer{text-align:center;color:#938990;font-size:10px;padding:30px 0 0}
 @media(max-width:850px){.hero{grid-template-columns:1fr}.hero-logo{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.wrap{padding:15px 12px 40px}.topbar{align-items:flex-start;flex-direction:column}.hero{padding:25px 20px}.grid,.grid2,.grid3{grid-template-columns:1fr}.sectionhead{align-items:flex-start;flex-direction:column}.actions{width:100%}.actions button{flex:1}}
-@media print{body{background:#fff}.wrap{max-width:none;padding:0}.topbar,nav,.actions,.pvgis button{display:none!important}.card,.hero{box-shadow:none;break-inside:avoid}section{break-inside:avoid}.hero{border-radius:0}.wrap{padding:0}}
+.sectionhead button{white-space:nowrap;align-self:center}.sectionhead{flex-wrap:wrap}\n@media print{.sectionhead button{display:none!important}body{background:#fff}.wrap{max-width:none;padding:0}.topbar,nav,.actions,.pvgis button{display:none!important}.card,.hero{box-shadow:none;break-inside:avoid}section{break-inside:avoid}.hero{border-radius:0}.wrap{padding:0}}
+
+/* Bahtera Mandiri watermark on the opening cover */
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfQAAAH0CAYAAADL1t+KAAAqnUlEQVR4nO3deViVdd7H8e+BwyagKIgooKKoKFoujRsuuaVpZVmjpZVmzVTWzDw1TTPTTDVTTzWTk0325EyNNbnmvoaKoeaGIiiIIG4oKighCrIv53CePwxzF1nO7z4/3q/rmutS1Pv+DJ58c3M2U25urgAAAMfmpHoAAACoPYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIOAIAGCDoAABog6AAAaICgAwCgAYIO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Gzq/+5lHE++dIjJW1fmbBPirOjWAekbQUSdMJpM4OTuL2c1VXNzdxMXDXdwaNZJGPk3Eo4m3NGraRLx8m0mTlv5ZPi1bfNWkZYuv3L0801Tvtje/kNbT+z352If7Vq2XssIiu53X2WyWNr3ukqEvPTPYbicFYFem3Nxc1RsAAEAt8XqYAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKABgg4AgAYIOgAAGiDoAABogKADAKCB/wehxmMUvfYtKgAAAABJRU5ErkJggg==");
+  background-repeat: no-repeat;
+  background-position: right 7% center;
+  background-size: min(46%, 430px);
+  opacity: .14;
+  filter: blur(2.5px);
+  pointer-events: none;
+}
+.hero > * {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 700px) {
+  .hero::before {
+    background-position: center 85%;
+    background-size: min(78%, 330px);
+    opacity: .10;
+    filter: blur(2px);
+  }
+}
+@media print {
+  .hero::before { opacity: .12; }
+}
+
 </style>
 </head>
 <body>
@@ -104,23 +141,28 @@ label{display:block;font-size:11px;color:var(--muted);font-weight:650;margin-bot
 </section>
 
 <section id="energy">
- <div class="sectionhead"><div><h2>03 · Battery Simulation</h2><p>Logika operasi 24 jam mengikuti struktur simulasi pada workbook: PV, beban, battery, dan ATS.</p></div></div>
- <div class="grid3">
+ <div class="sectionhead"><div><h2>03 · Battery Simulation</h2><p>Logika operasi 24 jam: beban dipenuhi 100% oleh PV/PV+BESS atau 100% oleh PLN. Battery hanya charging dari surplus PV; discharge dilakukan pada jam 18:00–23:00 agar SOC mencapai minimum paling lambat pukul 00:00.</p></div></div>
+ <div class="grid">
+  <div class="kpi"><div class="name">KONSUMSI DARI TAGIHAN</div><div class="value" id="loadMonth">—</div><div class="sub">kWh/bulan = tagihan ÷ tarif PLN</div></div>
+  <div class="kpi"><div class="name">KEBUTUHAN ENERGI HARIAN</div><div class="value" id="loadDay">—</div><div class="sub">kWh/hari (basis 30 hari)</div></div>
+  <div class="kpi"><div class="name">RATA-RATA DAYA BEBAN</div><div class="value" id="loadAvg">—</div><div class="sub">kW rata-rata selama 24 jam</div></div>
+  <div class="kpi"><div class="name">BEBAN PUNCAK PER JAM</div><div class="value" id="loadPeak">—</div><div class="sub">kW ekuivalen pada profil hasil pembagian</div></div>
   <div class="kpi"><div class="name">PV AVAILABLE</div><div class="value" id="bPv">—</div><div class="sub">kWh/day</div></div>
   <div class="kpi"><div class="name">PV + BESS TO LOAD</div><div class="value" id="bServed">—</div><div class="sub">kWh/day</div></div>
   <div class="kpi"><div class="name">PV CURTAILMENT</div><div class="value" id="bCurtail">—</div><div class="sub">kWh/day</div></div>
+  <div class="kpi"><div class="name">SOC AT 00:00 (AKHIR SIKLUS)</div><div class="value" id="socMidnight">—</div><div class="sub">target minimum SOC pada pukul 00:00</div></div>
  </div>
  <div class="grid2" style="margin-top:13px">
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Energy Balance</h2><p>PV production, load, grid import, battery discharge</p></div></div><div class="chartbox tall"><canvas id="hourChart"></canvas></div></div>
   <div class="card"><div class="sectionhead"><div><h2 style="font-size:15px">Battery State of Charge</h2><p>SOC akhir setiap jam</p></div></div><div class="chartbox tall"><canvas id="socChart"></canvas></div></div>
  </div>
- <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam sesuai model ATS.</p></div></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>PV (kWh)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div>
+ <div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Hourly Simulation Table</h2><p>Rincian per jam. Beban diturunkan dari tagihan bulanan ÷ tarif PLN, lalu dibagi ke profil siang/malam.</p></div><button class="secondary" onclick="exportTableExcel('hourTable','Hourly_Simulation')">Export Excel</button></div><div class="tablewrap"><table id="hourTable"><thead><tr><th>Jam WIB</th><th>PV (kWh)</th><th>Load (kWh)</th><th>PV to Load</th><th>PV Charge</th><th>Battery to Load</th><th>Grid Import</th><th>SOC (%)</th><th>ATS Source</th><th>PV Curtailment</th></tr></thead><tbody></tbody></table></div></div><div class="card" style="margin-top:13px"><div class="sectionhead"><div><h2 style="font-size:15px">Battery SOC & Dispatch Simulation</h2><p>Rincian SOC awal/akhir, energi charging dari surplus PV, discharge battery, dan sumber suplai beban per jam. Baris 24:00 menunjukkan SOC setelah periode discharge malam selesai.</p></div><button class="secondary" onclick="exportTableExcel('batteryTable','Battery_SOC_Dispatch')">Export Excel</button></div><div class="tablewrap"><table id="batteryTable"><thead><tr><th>Jam</th><th>SOC Awal (%)</th><th>PV Charging (kWh)</th><th>Battery Discharge (kWh)</th><th>SOC Akhir (%)</th><th>Sumber Beban</th><th>Status Battery</th></tr></thead><tbody></tbody></table></div><p id="socTargetNote" class="muted" style="margin-bottom:0"></p></div>
 </section>
 
 <section id="finance">
- <div class="sectionhead"><div><h2>04 · Financial Projection</h2><p>Cash flow tahun 0 hingga umur proyek, termasuk degradasi, tarif, O&M, operational cost, dan replacement battery.</p></div></div>
+ <div class="sectionhead"><div><h2>04 · Financial Projection</h2><p>Cash flow tahun 0 hingga umur proyek, termasuk degradasi, tarif, O&M, operational cost, dan replacement battery.</p></div><button class="secondary" onclick="exportTableExcel('financeTable','Financial_Projection')">Export Excel</button></div>
  <div class="card"><div class="tablewrap"><table id="financeTable"><thead><tr><th>Year</th><th>Energy Generated (kWh)</th><th>Energy Utilized (kWh)</th><th>Tariff (Rp/kWh)</th><th>Saving / Revenue (Rp)</th><th>O&M (Rp)</th><th>Operational (Rp)</th><th>Battery Replacement (Rp)</th><th>Net Cash Flow (Rp)</th><th>Cumulative Cash Flow (Rp)</th></tr></thead><tbody></tbody></table></div></div>
- <p class="muted">Catatan model: PSH menggunakan asumsi harian atau hasil fetch PVGIS. Model mengikuti pendekatan profil beban siang/malam sederhana, ATS memilih satu sumber untuk seluruh beban per jam, battery hanya charging dari surplus PV, dan tidak menghitung ekspor energi ke PLN, pajak, biaya pembiayaan, atau batas daya inverter/BMS.</p>
+ <p class="muted">Catatan model: PSH menggunakan asumsi harian atau hasil fetch PVGIS. Model mengonversi tagihan bulanan menjadi kWh/bulan (tagihan ÷ tarif PLN), lalu kWh/hari (dibagi 30) dan profil kWh per jam berdasarkan porsi beban siang/malam. Simulasi satu siklus 00:00–24:00 dimulai pada minimum SOC; surplus PV mengisi battery pada siang hari dan battery discharge pada jam 18:00–23:00 dengan target minimum SOC tercapai paling lambat 00:00. Per jam, beban dipasok 100% oleh PV/PV+BESS atau 100% oleh PLN; jika PV+BESS tidak mampu menutup seluruh beban, PLN mengambil alih seluruh beban. Battery tidak charging saat malam/tidak ada produksi PV. SOC pukul 00:00 akhir siklus ditampilkan untuk memeriksa apakah target minimum SOC tercapai. Belum dimodelkan batas daya inverter/BMS, ekspor energi ke PLN, pajak, dan biaya pembiayaan.</p>
 </section>
 <div class="footer">BAHTERA MANDIRI · SOLAR INVESTMENT PLATFORM · Built from Solar Investment V3 model</div>
 </div>
@@ -133,25 +175,47 @@ let charts={};
 const ghi=[0,0,0,0,0,0,0,0.030120481928,0.090361445784,0.210843373492,0.361445783132,0.493975903616,0.572289156628,0.602409638556,0.572289156628,0.493975903616,0.361445783132,0.210843373492,0,0,0,0,0,0];
 function inputs(){return {project:$('project').value||'Solar Investment Project',client:$('client').value||'Client Name',pv:num('pv'),psh:num('psh'),useBatt:$('useBatt').value==='Ya',batt:num('batt'),costNoBatt:num('costNoBatt'),costBatt:num('costBatt'),fx:num('fx'),deg:num('degradation')/100,tariff:num('tariff'),tariffEsc:num('tariffEsc')/100,bill:num('bill'),dayShare:num('dayShare')/100,pr:num('pr')/100,minSoc:num('minSoc')/100,chEff:num('chargeEff')/100,disEff:num('dischargeEff')/100,om:num('om'),opex:num('opex'),inflation:num('inflation')/100,discount:num('discount')/100,life:Math.max(1,Math.min(30,Math.round(num('life')))),replaceYear:Math.round(num('replaceYear')),replaceCost:num('replaceCost')};}
 function simulate(x){
- const consumptionMonth=x.tariff>0?x.bill/x.tariff:0, loadDay=consumptionMonth/30;
+ // Tagihan PLN -> energi bulanan -> energi harian -> profil beban per jam.
+ const consumptionMonth=x.tariff>0?x.bill/x.tariff:0;
+ const loadDay=consumptionMonth/30;
  const dayHours=[7,8,9,10,11,12,13,14,15,16,17], nightHours=[0,1,2,3,4,5,6,18,19,20,21,22,23];
  const load=Array.from({length:24},(_,h)=>dayHours.includes(h)?loadDay*x.dayShare/dayHours.length:loadDay*(1-x.dayShare)/nightHours.length);
- let soc=x.useBatt?x.minSoc:0, rows=[];
+ const batteryEnabled=x.useBatt&&x.batt>0;
+ // Siklus dimulai pukul 00:00 pada minimum SOC (energi malam sebelumnya telah digunakan).
+ // Battery mengisi hanya dari surplus PV. Discharge diperbolehkan saat PV tidak lagi
+ // berproduksi (18:00-23:00), dengan target SOC minimum tercapai paling lambat 00:00.
+ let soc=batteryEnabled?x.minSoc:0, rows=[];
  for(let h=0;h<24;h++){
-  const pv=ghi[h]*x.psh*x.pv*x.pr;
-  const l=load[h];
-  let source='PLN', pvLoad=0,charge=0,discharge=0,grid=l,curtail=0;
-  const available=(x.useBatt&&x.batt>0)?Math.max(0,(soc-x.minSoc)*x.batt*x.disEff):0;
-  if(pv>=l){source='PV';pvLoad=l;grid=0;const surplus=pv-l;
-    if(x.useBatt&&x.batt>0){charge=Math.min(surplus,Math.max(0,(1-soc)*x.batt/x.chEff));soc=Math.min(1,soc+charge*x.chEff/x.batt);}
+  const pv=ghi[h]*x.psh*x.pv*x.pr, l=load[h], socStart=soc*100;
+  let source='PLN',pvLoad=0,charge=0,discharge=0,grid=l,curtail=0;
+  const available=batteryEnabled?Math.max(0,(soc-x.minSoc)*x.batt*x.disEff):0;
+  if(pv>0 && pv>=l){
+    source='PV';pvLoad=l;grid=0;
+    const surplus=pv-l;
+    if(batteryEnabled){
+      charge=Math.min(surplus,Math.max(0,(1-soc)*x.batt/x.chEff));
+      soc=Math.min(1,soc+charge*x.chEff/x.batt);
+    }
     curtail=Math.max(0,surplus-charge);
-  }else if(x.useBatt&&pv+available>=l&&x.batt>0){source='PV+BESS';pvLoad=pv;discharge=l-pv;grid=0;soc=Math.max(x.minSoc,soc-discharge/(x.disEff*x.batt));}
-  else{source='PLN';grid=l;curtail=pv;}
-  rows.push({hour:String(h).padStart(2,'0')+':00',pv,load:l,pvLoad,charge,discharge,grid,soc:soc*100,source,curtail});
+  }else if(batteryEnabled && h>=18 && pv+available>=l && l>0){
+    source='PV+BESS';pvLoad=pv;discharge=Math.max(0,l-pv);grid=0;
+    soc=Math.max(x.minSoc,soc-discharge/(x.disEff*x.batt));
+  }else{
+    source='PLN';grid=l;
+    // PLN mengambil alih 100% beban; tidak ada suplai parsial / paralel.
+    curtail=pv;
+  }
+  rows.push({hour:String(h).padStart(2,'0')+':00',pv,load:l,pvLoad,charge,discharge,grid,socStart,soc:soc*100,source,curtail});
  }
- const pvTotal=rows.reduce((a,r)=>a+r.pv,0), served=rows.reduce((a,r)=>a+r.pvLoad+r.discharge,0), grid=rows.reduce((a,r)=>a+r.grid,0), curtailed=rows.reduce((a,r)=>a+r.curtail,0), utilization=pvTotal?Math.min(1,served/pvTotal):0;
+ const pvTotal=rows.reduce((a,r)=>a+r.pv,0);
+ const served=rows.reduce((a,r)=>a+(r.source==='PLN'?0:r.load),0);
+ const grid=rows.reduce((a,r)=>a+r.grid,0);
+ const curtailed=rows.reduce((a,r)=>a+r.curtail,0);
+ const utilization=pvTotal?Math.min(1,served/pvTotal):0;
  const billAfter=grid*x.tariff*30, savingMonth=Math.max(0,x.bill-billAfter);
- return {rows,pvTotal,served,grid,curtailed,utilization,loadDay,billAfter,savingMonth};
+ const loadPeak=Math.max(...load),socAtMidnight=soc*100;
+ const reachedMin=soc<=x.minSoc+1e-8;
+ return {rows,pvTotal,served,grid,curtailed,utilization,loadDay,consumptionMonth,billAfter,savingMonth,loadPeak,loadAvg:loadDay/24,socAtMidnight,reachedMin};
 }
 function npv(rate,flows){return flows.reduce((s,v,i)=>s+v/Math.pow(1+rate,i),0);}
 function irr(flows){let lo=-.9,hi=5;let f=r=>npv(r,flows);if(f(lo)*f(hi)>0)return null;for(let i=0;i<180;i++){let mid=(lo+hi)/2;if(f(lo)*f(mid)<=0)hi=mid;else lo=mid;}return (lo+hi)/2;}
@@ -176,10 +240,18 @@ function calculate(){
  $('kGen').textContent=fmt(baseGen,0)+' kWh';$('kUtil').textContent=fmt(baseGen*utilFactor,0)+' kWh';
  $('kSaving').textContent=rup(sim.savingMonth);$('kGrid').textContent=fmt(sim.grid,2)+' kWh';
  $('bPv').textContent=fmt(sim.pvTotal,2);$('bServed').textContent=fmt(sim.served,2);$('bCurtail').textContent=fmt(sim.curtailed,2);
+ $('loadMonth').textContent=fmt(sim.consumptionMonth,0)+' kWh';
+ $('loadDay').textContent=fmt(sim.loadDay,2)+' kWh';
+ $('loadAvg').textContent=fmt(sim.loadAvg,2)+' kW';
+ $('loadPeak').textContent=fmt(sim.loadPeak,2)+' kW';
+ $('socMidnight').textContent=fmt(sim.socAtMidnight,1)+'%';
+ $('socTargetNote').textContent=sim.reachedMin
+   ? 'Target tercapai: SOC mencapai minimum SOC paling lambat pukul 00:00. Setelah minimum tercapai, battery tidak discharge lagi dan PLN memasok beban.'
+   : 'Target belum tercapai: SOC masih di atas minimum pada pukul 00:00. Artinya energi tersimpan tidak habis oleh beban malam yang dapat dipasok penuh oleh PV+BESS; evaluasi kapasitas battery, minimum SOC, dan profil beban.';
  $('feasibility').textContent=status?'LAYAK':'PERLU EVALUASI';
  $('statusBox').className='status '+(status?'good':'bad');
  $('statusBox').textContent=status?'Hasil model menunjukkan IRR berada di atas discount rate dan NPV positif. Validasi tetap diperlukan terhadap data beban, desain, biaya EPC, dan kondisi lokasi.':'Hasil model belum memenuhi kedua indikator sekaligus (IRR di atas discount rate dan NPV positif), atau IRR tidak dapat dihitung. Tinjau kembali CAPEX, energi termanfaatkan, biaya operasi, dan asumsi proyek.';
- renderHour(sim.rows);renderFinance(annual);
+ renderHour(sim.rows);renderBattery(sim.rows,sim);renderFinance(annual);
  drawChart('energyChart','bar',['Generated','Utilized'],annual.map(a=>a.year),[{label:'Generated',data:annual.map(a=>a.gen)},{label:'Utilized',data:annual.map(a=>a.utilized)}]);
  drawChart('cashChart','line',['Net Cash Flow','Cumulative Cash Flow'],[0,...annual.map(a=>a.year)],[{label:'Net Cash Flow',data:flows},{label:'Cumulative Cash Flow',data:[-capex,...annual.map(a=>a.cumulative)]}]);
  drawChart('hourChart','bar',['PV Production','Load','Grid Import','Battery Discharge'],sim.rows.map(r=>r.hour),[
@@ -190,6 +262,12 @@ function calculate(){
 function drawChart(id,type,labels,unused,datasets){
  if(charts[id])charts[id].destroy();
  charts[id]=new Chart($(id),{type,data:{labels,datasets:datasets.map((d,i)=>({...d,borderWidth:2,borderRadius:type==='bar'?4:0,tension:.3,fill:false}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{x:{grid:{display:false},ticks:{font:{size:9},maxRotation:0,autoSkip:true}},y:{beginAtZero:true,ticks:{font:{size:9}}}}}});
+}
+function renderBattery(rows,sim){
+ const body=$('batteryTable').querySelector('tbody');
+ const batteryRows=rows.map(r=>`<tr><td>${r.hour}</td><td class="num">${fmt(r.socStart,1)}%</td><td class="num">${fmt(r.charge,2)}</td><td class="num">${fmt(r.discharge,2)}</td><td class="num">${fmt(r.soc,1)}%</td><td><span class="pill">${r.source}</span></td><td>${r.charge>0?'Charging dari surplus PV':r.discharge>0?'Discharging untuk beban':r.soc<=num('minSoc')*100+0.01?'Minimum SOC / standby':'Standby'}</td></tr>`).join('');
+ const endRow=`<tr><td><b>24:00</b></td><td class="num">${fmt(sim.socAtMidnight,1)}%</td><td class="num">0,00</td><td class="num">0,00</td><td class="num">${fmt(sim.socAtMidnight,1)}%</td><td><span class="pill">PLN / awal siklus</span></td><td>${sim.reachedMin?'Minimum SOC tercapai':'SOC tersisa di atas minimum'}</td></tr>`;
+ body.innerHTML=batteryRows+endRow;
 }
 function renderHour(rows){$('hourTable').querySelector('tbody').innerHTML=rows.map(r=>`<tr><td>${r.hour}</td><td class="num">${fmt(r.pv,2)}</td><td class="num">${fmt(r.load,2)}</td><td class="num">${fmt(r.pvLoad,2)}</td><td class="num">${fmt(r.charge,2)}</td><td class="num">${fmt(r.discharge,2)}</td><td class="num">${fmt(r.grid,2)}</td><td class="num">${fmt(r.soc,1)}%</td><td><span class="pill">${r.source}</span></td><td class="num">${fmt(r.curtail,2)}</td></tr>`).join('');}
 function renderFinance(rows){$('financeTable').querySelector('tbody').innerHTML=`<tr><td>0</td><td colspan="7">Initial investment / CAPEX</td><td class="num">${rup(-window.currentFlows[0]*-1)}</td><td class="num">${rup(window.currentFlows[0])}</td></tr>`+rows.map(r=>`<tr><td>${r.year}</td><td class="num">${fmt(r.gen,0)}</td><td class="num">${fmt(r.utilized,0)}</td><td class="num">${rup(r.tariff)}</td><td class="num">${rup(r.saving)}</td><td class="num">${rup(r.om)}</td><td class="num">${rup(r.op)}</td><td class="num">${rup(r.replacement)}</td><td class="num">${rup(r.net)}</td><td class="num">${rup(r.cumulative)}</td></tr>`).join('');}
@@ -207,6 +285,19 @@ async function fetchPVGIS(){
   $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (hasil hourly G(i), tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
   calculate();
  }catch(e){$('pvgisStatus').textContent='PVGIS tidak dapat diakses dari browser: '+e.message+'. Jika terjadi CORS atau network restriction, gunakan Netlify Function sebagai proxy API atau isi PSH secara manual.';}
+}
+function exportTableExcel(tableId, sheetName){
+ const table=$(tableId);
+ if(!table){alert('Tabel tidak ditemukan.');return;}
+ if(typeof XLSX==='undefined'){alert('Library Excel belum termuat. Pastikan koneksi internet aktif, lalu coba lagi.');return;}
+ const wb=XLSX.utils.book_new();
+ const ws=XLSX.utils.table_to_sheet(table,{raw:true});
+ // Set comfortable column widths based on table size
+ const colCount=table.querySelectorAll('thead th').length;
+ ws['!cols']=Array.from({length:colCount},(_,i)=>({wch:i===0?14:20}));
+ XLSX.utils.book_append_sheet(wb,ws,sheetName.substring(0,31));
+ const project=(($('project')?.value||'Solar_Investment').trim().replace(/[^a-z0-9_-]+/gi,'_'));
+ XLSX.writeFile(wb,`${project}_${sheetName}.xlsx`);
 }
 function downloadCSV(){
  const rows=window.currentFinance||[];let csv='Year,Energy Generated,Energy Utilized,Tariff,Saving,OM,Operational,Battery Replacement,Net Cash Flow,Cumulative Cash Flow\n';
