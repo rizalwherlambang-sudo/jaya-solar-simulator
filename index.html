@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bahtera Mandiri | Solar Investment</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--wine:#7e2f43;--wine2:#5f2032;--rose:#f4e9ec;--paper:#faf7f8;--ink:#26232a;--muted:#756d73;--line:#e8dce0;--gold:#c6a15b;--green:#26745a;--red:#b44747}
@@ -340,16 +340,90 @@ function calculate(){
  $('statusBox').className='status '+(status?'good':'bad');
  $('statusBox').textContent=status?'Hasil model menunjukkan IRR berada di atas discount rate dan NPV positif. Validasi tetap diperlukan terhadap data beban, desain, biaya EPC, dan kondisi lokasi.':'Hasil model belum memenuhi kedua indikator sekaligus (IRR di atas discount rate dan NPV positif), atau IRR tidak dapat dihitung. Tinjau kembali CAPEX, energi termanfaatkan, biaya operasi, dan asumsi proyek.';
  renderHour(sim.rows);renderBattery(sim.rows,sim);renderFinance(annual);
- drawChart('energyChart','bar',['Generated','Utilized'],annual.map(a=>a.year),[{label:'Generated',data:annual.map(a=>a.gen)},{label:'Utilized',data:annual.map(a=>a.utilized)}]);
- drawChart('cashChart','line',['Net Cash Flow','Cumulative Cash Flow'],[0,...annual.map(a=>a.year)],[{label:'Net Cash Flow',data:flows},{label:'Cumulative Cash Flow',data:[-capex,...annual.map(a=>a.cumulative)]}]);
- drawChart('hourChart','bar',['PV Production','Load','Grid Import','Battery Discharge'],sim.rows.map(r=>r.hour),[
+ drawChart('energyChart','bar',annual.map(a=>a.year),null,[{label:'Generated',data:annual.map(a=>a.gen)},{label:'Utilized',data:annual.map(a=>a.utilized)}]);
+ drawChart('cashChart','line',[0,...annual.map(a=>a.year)],null,[{label:'Net Cash Flow',data:flows},{label:'Cumulative Cash Flow',data:[-capex,...annual.map(a=>a.cumulative)]}]);
+ drawChart('hourChart','bar',sim.rows.map(r=>r.hour),null,[
  {label:'PV Production',data:sim.rows.map(r=>r.pv)},{label:'Load',data:sim.rows.map(r=>r.load)},{label:'Grid Import',data:sim.rows.map(r=>r.grid)},{label:'Battery Discharge',data:sim.rows.map(r=>r.discharge)}]);
- drawChart('socChart','line',['SOC'],sim.rows.map(r=>r.hour),[{label:'SOC',data:sim.rows.map(r=>r.soc)}]);
+ drawChart('socChart','line',sim.rows.map(r=>r.hour),null,[{label:'SOC',data:sim.rows.map(r=>r.soc)}]);
  window.currentFinance=annual;window.currentSim=sim;window.currentFlows=flows;window.currentInputs=x;
 }
 function drawChart(id,type,labels,unused,datasets){
- if(charts[id])charts[id].destroy();
- charts[id]=new Chart($(id),{type,data:{labels,datasets:datasets.map((d,i)=>({...d,borderWidth:2,borderRadius:type==='bar'?4:0,tension:.3,fill:false}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{x:{grid:{display:false},ticks:{font:{size:9},maxRotation:0,autoSkip:true}},y:{beginAtZero:true,ticks:{font:{size:9}}}}}});
+ const canvas=$(id);
+ if(!canvas)return;
+ const rect=canvas.getBoundingClientRect();
+ const width=Math.max(320,Math.round(rect.width||canvas.parentElement?.clientWidth||600));
+ const height=Math.max(220,Math.round(rect.height||canvas.parentElement?.clientHeight||310));
+ const dpr=Math.max(1,window.devicePixelRatio||1);
+ canvas.width=width*dpr;canvas.height=height*dpr;
+ canvas.style.width='100%';canvas.style.height='100%';
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,width,height);
+
+ const palette=['#7e2f43','#c6a15b','#26745a','#5b83a6','#9b6b91'];
+ const left=58,right=18,top=18,bottom=54;
+ const plotW=width-left-right,plotH=height-top-bottom;
+ const allValues=datasets.flatMap(d=>(d.data||[]).map(Number).filter(Number.isFinite));
+ let max=Math.max(0,...allValues);
+ if(max<=0)max=1;
+ max=max*1.12;
+ const ticks=4;
+
+ ctx.font='11px Arial';ctx.textAlign='right';ctx.textBaseline='middle';
+ for(let i=0;i<=ticks;i++){
+  const value=max*i/ticks,y=top+plotH-(plotH*i/ticks);
+  ctx.strokeStyle='#eee6e9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(width-right,y);ctx.stroke();
+  ctx.fillStyle='#756d73';ctx.fillText(value.toLocaleString('id-ID',{maximumFractionDigits:0}),left-8,y);
+ }
+ const n=Math.max(labels.length,...datasets.map(d=>(d.data||[]).length),1);
+ const xAt=i=>left+(n===1?plotW/2:(i/(n-1))*plotW);
+ if(type==='bar'){
+  const groupW=plotW/n,barW=Math.max(2,Math.min(28,groupW*.72/Math.max(1,datasets.length)));
+  datasets.forEach((ds,di)=>{
+   (ds.data||[]).forEach((raw,i)=>{
+    const v=Number(raw)||0;
+    const x=left+i*groupW+groupW/2-(datasets.length*barW)/2+di*barW;
+    const bh=Math.max(0,(v/max)*plotH);
+    ctx.fillStyle=palette[di%palette.length];
+    ctx.fillRect(x,top+plotH-bh,Math.max(1,barW-2),bh);
+   });
+  });
+ }else{
+  datasets.forEach((ds,di)=>{
+   ctx.strokeStyle=palette[di%palette.length];ctx.lineWidth=2.2;ctx.beginPath();
+   let started=false;
+   (ds.data||[]).forEach((raw,i)=>{
+    const v=Number(raw);
+    if(!Number.isFinite(v))return;
+    const x=xAt(i),y=top+plotH-(v/max)*plotH;
+    if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+   });
+   ctx.stroke();
+   (ds.data||[]).forEach((raw,i)=>{
+    const v=Number(raw);if(!Number.isFinite(v))return;
+    const x=xAt(i),y=top+plotH-(v/max)*plotH;
+    ctx.fillStyle=palette[di%palette.length];ctx.beginPath();ctx.arc(x,y,2.5,0,Math.PI*2);ctx.fill();
+   });
+  });
+ }
+ const step=Math.max(1,Math.ceil(n/8));
+ ctx.fillStyle='#756d73';ctx.textAlign='center';ctx.textBaseline='top';ctx.font='10px Arial';
+ labels.forEach((label,i)=>{
+  if(i%step!==0&&i!==labels.length-1)return;
+  const x=type==='bar'?left+i*(plotW/n)+(plotW/n)/2:xAt(i);
+  ctx.fillText(String(label),x,top+plotH+8);
+ });
+ // Legend
+ const legendY=height-17;
+ ctx.font='10px Arial';ctx.textAlign='left';ctx.textBaseline='middle';
+ let legendX=left;
+ datasets.forEach((ds,i)=>{
+  const name=String(ds.label||'Series');
+  ctx.fillStyle=palette[i%palette.length];ctx.fillRect(legendX,legendY-4,9,9);
+  ctx.fillStyle='#5e555b';ctx.fillText(name,legendX+14,legendY);
+  legendX+=ctx.measureText(name).width+34;
+ });
 }
 function renderBattery(rows,sim){
  const body=$('batteryTable').querySelector('tbody');
@@ -371,22 +445,19 @@ async function fetchPVGIS(){
    throw new Error('HTTP '+res.status+(detail?': '+detail:''));
   }
   const data=await res.json();
-  // PVGIS v6 returns time-series as named arrays, not outputs.hourly rows.
-  const series=data.global_inclined_irradiance
-    ??data.global_inclined_irradiance_before_reflectivity
-    ??data.results?.global_inclined_irradiance
-    ??data.performance?.global_inclined_irradiance;
-  const values=Array.isArray(series)?series:(Array.isArray(series?.values)?series.values:[]);
-  if(!values.length){
-   const keys=Object.keys(data||{}).join(', ')||'respons kosong';
-   throw new Error('Data irradiance tidak ditemukan pada respons PVGIS v6. Field yang diterima: '+keys);
-  }
+  const hourly=data.outputs?.hourly||[];
   let ghiSum=0,n=0;
-  for(const raw of values){const v=Number(raw);if(Number.isFinite(v)){ghiSum+=v/1000;n++;}}
-  if(!n)throw new Error('PVGIS mengembalikan seri irradiance tanpa nilai numerik.');
-  // 2020 is a leap year (366 days).
+  for(const row of hourly){
+   const value=Number(row['G(i)']);
+   if(Number.isFinite(value)){ghiSum+=value/1000;n++;}
+  }
+  if(!n){
+   const keys=hourly.length?Object.keys(hourly[0]).join(', '):Object.keys(data.outputs||{}).join(', ');
+   throw new Error('PVGIS 5.3 tidak mengembalikan data hourly G(i). Field yang diterima: '+(keys||'tidak ada'));
+  }
+  // Requested year 2020 is a leap year (366 days).
   const psh=ghiSum/366;pvgisPsh=psh;$('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
-  $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (PVGIS v6 ERA5 hourly, tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
+  $('pvgisStatus').textContent=`Berhasil mengambil data PVGIS untuk ${lat}, ${lon}. Irradiasi tahunan bidang modul sekitar ${fmt(ghiSum,0)} kWh/m²/tahun; PSH ekuivalen ${fmt(psh,2)} jam/hari (PVGIS 5.3 hourly, tahun 2020). Nilai PSH diperbarui dan seluruh simulasi dihitung ulang.`;
   calculate();
  }catch(e){$('pvgisStatus').textContent='Gagal mengambil data melalui Netlify Function: '+e.message+'. Pastikan deploy terbaru sudah selesai dan folder netlify/functions ikut terunggah. Anda juga dapat mengisi PSH secara manual.';}
 }
