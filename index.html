@@ -339,20 +339,22 @@ function calculate(){
  $('feasibility').textContent=status?'LAYAK':'PERLU EVALUASI';
  $('statusBox').className='status '+(status?'good':'bad');
  $('statusBox').textContent=status?'Hasil model menunjukkan IRR berada di atas discount rate dan NPV positif. Validasi tetap diperlukan terhadap data beban, desain, biaya EPC, dan kondisi lokasi.':'Hasil model belum memenuhi kedua indikator sekaligus (IRR di atas discount rate dan NPV positif), atau IRR tidak dapat dihitung. Tinjau kembali CAPEX, energi termanfaatkan, biaya operasi, dan asumsi proyek.';
+ // Publish current calculation state before rendering tables that read it.
+ window.currentFinance=annual;window.currentSim=sim;window.currentFlows=flows;window.currentInputs=x;
  renderHour(sim.rows);renderBattery(sim.rows,sim);renderFinance(annual);
  drawChart('energyChart','bar',annual.map(a=>a.year),null,[{label:'Generated',data:annual.map(a=>a.gen)},{label:'Utilized',data:annual.map(a=>a.utilized)}]);
  drawChart('cashChart','line',[0,...annual.map(a=>a.year)],null,[{label:'Net Cash Flow',data:flows},{label:'Cumulative Cash Flow',data:[-capex,...annual.map(a=>a.cumulative)]}]);
  drawChart('hourChart','bar',sim.rows.map(r=>r.hour),null,[
  {label:'PV Production',data:sim.rows.map(r=>r.pv)},{label:'Load',data:sim.rows.map(r=>r.load)},{label:'Grid Import',data:sim.rows.map(r=>r.grid)},{label:'Battery Discharge',data:sim.rows.map(r=>r.discharge)}]);
  drawChart('socChart','line',sim.rows.map(r=>r.hour),null,[{label:'SOC',data:sim.rows.map(r=>r.soc)}]);
- window.currentFinance=annual;window.currentSim=sim;window.currentFlows=flows;window.currentInputs=x;
 }
 function drawChart(id,type,labels,unused,datasets){
  const canvas=$(id);
  if(!canvas)return;
  const rect=canvas.getBoundingClientRect();
- const width=Math.max(320,Math.round(rect.width||canvas.parentElement?.clientWidth||600));
- const height=Math.max(220,Math.round(rect.height||canvas.parentElement?.clientHeight||310));
+ const parentRect=canvas.parentElement?.getBoundingClientRect();
+ const width=Math.max(320,Math.round(rect.width||parentRect?.width||600));
+ const height=Math.max(220,Math.round(parentRect?.height||rect.height||310));
  const dpr=Math.max(1,window.devicePixelRatio||1);
  canvas.width=width*dpr;canvas.height=height*dpr;
  canvas.style.width='100%';canvas.style.height='100%';
@@ -441,7 +443,7 @@ async function fetchPVGIS(){
  try{
   const res=await fetch(url,{method:'GET',headers:{'Accept':'application/json'}});
   if(!res.ok){
-   let detail='';try{const err=await res.json();detail=err.error||err.message||'';}catch(_){}
+   let detail='';try{const err=await res.json();detail=[err.error||err.message||'',err.detail||'',err.response_keys?'Response keys: '+err.response_keys:'',err.outputs_keys?'Output keys: '+err.outputs_keys:''].filter(Boolean).join(' | ');}catch(_){}
    throw new Error('HTTP '+res.status+(detail?': '+detail:''));
   }
   const data=await res.json();
@@ -453,7 +455,7 @@ async function fetchPVGIS(){
   }
   if(!n){
    const keys=hourly.length?Object.keys(hourly[0]).join(', '):Object.keys(data.outputs||{}).join(', ');
-   throw new Error('PVGIS 5.3 tidak mengembalikan data hourly G(i). Field yang diterima: '+(keys||'tidak ada'));
+   throw new Error('PVGIS tidak mengembalikan hourly G(i). Field yang diterima: '+(keys||'tidak ada'));
   }
   // Requested year 2020 is a leap year (366 days).
   const psh=ghiSum/366;pvgisPsh=psh;$('pshMode').value='pvgis';$('psh').value=psh.toFixed(2);syncAssumptionControls();
